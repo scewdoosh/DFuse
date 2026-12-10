@@ -1,0 +1,43 @@
+package com.dfuse.app.data.reminder
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import com.dfuse.app.data.local.AppDatabase
+import com.dfuse.app.data.mapper.toDomain
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+class ReminderAlarmReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_REMINDER_TRIGGER) return
+        val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val task = AppDatabase.getInstance(context)
+                    .taskDao()
+                    .getById(taskId)
+                    ?.toDomain()
+                    ?: return@launch
+
+                val reminder = task.reminder
+                if (reminder != null && reminder.enabled) {
+                    ReminderNotifier.showTaskReminder(context, task)
+                    AlarmReminderScheduler(context).schedule(task)
+                }
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_REMINDER_TRIGGER = "com.dfuse.app.ACTION_REMINDER_TRIGGER"
+        const val EXTRA_TASK_ID = "extra_task_id"
+    }
+}

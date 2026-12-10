@@ -1,0 +1,36 @@
+# Built application files
+*.apk
+*.ap_
+*.aab
+*.dex
+
+# Gradle files
+.gradle/
+build/
+*/build/
+.kotlin/
+
+# Local configuration (contains machine-specific SDK path)
+local.properties
+
+# Android Studio / IntelliJ IDEA
+*.iml
+.idea/
+captures/
+.navigation/
+
+# Native / NDK
+.externalNativeBuild/
+.cxx/
+
+# Proguard / R8
+proguard/
+
+# Logs & dumps
+*.log
+*.hprof
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
