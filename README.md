@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/dfuse-logo.png" width="120" alt="DFuse logo" />
+</p>
+
 # DFuse
 
 **DFuse** is a local-first, offline-capable Android task manager built around one core principle: **everything is a task**.
@@ -71,7 +75,7 @@ Tap empty canvas space or **`×`** on the inspector to deselect.
 
 ## Installation (APK)
 
-1. Download **`DFuse.apk`** from the [Releases](../../releases) page.
+1. Download **`DFuse.apk`** from the [v0.1.1 Release](../../releases/tag/v0.1.1) (or [All Releases](../../releases)).
 2. Open the APK on your Android device (**Android 8.0 / API 26+**).
 3. Allow **Install unknown apps** if prompted.
 
