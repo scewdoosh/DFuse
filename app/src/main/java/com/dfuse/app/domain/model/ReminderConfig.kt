@@ -3,6 +3,7 @@ package com.dfuse.app.domain.model
 import java.time.DayOfWeek
 
 enum class RecurrenceType {
+    ONCE,
     DAILY,
     WEEKLY
 }

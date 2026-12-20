@@ -22,6 +22,7 @@ object ReminderScheduleCalculator {
         val targetTime = LocalTime.of(config.hour, config.minute)
 
         return when (config.recurrence) {
+            RecurrenceType.ONCE,
             RecurrenceType.DAILY -> {
                 var candidate = now.toLocalDate().atTime(targetTime).atZone(zoneId)
                 if (!candidate.isAfter(now)) {

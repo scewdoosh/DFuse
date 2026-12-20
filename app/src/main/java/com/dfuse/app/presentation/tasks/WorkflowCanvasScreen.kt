@@ -1116,7 +1116,7 @@ private fun ReminderConfigDialog(
         )
     }
 
-    val canSave = !enabled || recurrence == RecurrenceType.DAILY || selectedWeekdays.isNotEmpty()
+    val canSave = !enabled || recurrence != RecurrenceType.WEEKLY || selectedWeekdays.isNotEmpty()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1556,6 +1556,7 @@ private fun CursorNumberField(
 private fun formatReminderSummary(config: ReminderConfig): String {
     val state = if (config.enabled) "" else " (OFF)"
     return when (config.recurrence) {
+        RecurrenceType.ONCE -> "${config.formattedTime()} ONCE$state"
         RecurrenceType.DAILY -> "${config.formattedTime()} DAILY$state"
         RecurrenceType.WEEKLY -> {
             val days = config.weekdays

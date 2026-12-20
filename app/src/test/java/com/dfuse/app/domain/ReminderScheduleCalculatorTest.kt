@@ -94,4 +94,18 @@ class ReminderScheduleCalculatorTest {
         val parsed = ReminderConfig.parse(weekly.toStorageString())
         assertEquals(weekly, parsed)
     }
+
+    @Test
+    fun onceReminder_schedulesNextOccurrenceAndRoundTrips() {
+        val nowBefore = ZonedDateTime.of(2026, 12, 7, 8, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val nowAfter = ZonedDateTime.of(2026, 12, 7, 10, 0, 0, 0, zone).toInstant().toEpochMilli()
+        val once = ReminderConfig(enabled = true, hour = 9, minute = 30, recurrence = RecurrenceType.ONCE)
+
+        val todayExpected = ZonedDateTime.of(2026, 12, 7, 9, 30, 0, 0, zone).toInstant().toEpochMilli()
+        val tomorrowExpected = ZonedDateTime.of(2026, 12, 8, 9, 30, 0, 0, zone).toInstant().toEpochMilli()
+
+        assertEquals(todayExpected, ReminderScheduleCalculator.nextTriggerAtMillis(once, nowBefore, zone))
+        assertEquals(tomorrowExpected, ReminderScheduleCalculator.nextTriggerAtMillis(once, nowAfter, zone))
+        assertEquals(once, ReminderConfig.parse(once.toStorageString()))
+    }
 }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.dfuse.app.data.local.AppDatabase
 import com.dfuse.app.data.mapper.toDomain
+import com.dfuse.app.domain.model.RecurrenceType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,16 +20,21 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val task = AppDatabase.getInstance(context)
-                    .taskDao()
-                    .getById(taskId)
-                    ?.toDomain()
-                    ?: return@launch
+                val dao = AppDatabase.getInstance(context).taskDao()
+                val task = dao.getById(taskId)?.toDomain() ?: return@launch
 
                 val reminder = task.reminder
                 if (reminder != null && reminder.enabled) {
                     ReminderNotifier.showTaskReminder(context, task)
-                    AlarmReminderScheduler(context).schedule(task)
+                    if (reminder.recurrence == RecurrenceType.ONCE) {
+                        dao.updateReminder(
+                            id = task.id,
+                            reminder = reminder.copy(enabled = false),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    } else {
+                        AlarmReminderScheduler(context).schedule(task)
+                    }
                 }
             } finally {
                 pendingResult.finish()
