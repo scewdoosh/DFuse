@@ -8,6 +8,25 @@ enum class RecurrenceType {
     WEEKLY
 }
 
+enum class ReminderAlertType {
+    NOTIFICATION,
+    ALARM
+}
+
+enum class DefaultAlarmSound(
+    val id: String,
+    val label: String
+) {
+    SYSTEM(id = "default:system", label = "System"),
+    DIGITAL_CLOCK(id = "default:digital_clock", label = "Digital Clock"),
+    STUDIO_ALERT(id = "default:studio_alert", label = "Studio Alert"),
+    EAS_ALERT(id = "default:eas_alert", label = "EAS Alert");
+
+    companion object {
+        fun fromId(id: String): DefaultAlarmSound? = entries.firstOrNull { it.id == id }
+    }
+}
+
 /**
  * Structured reminder configuration for a task.
  */
@@ -16,7 +35,10 @@ data class ReminderConfig(
     val hour: Int = 9,
     val minute: Int = 0,
     val recurrence: RecurrenceType = RecurrenceType.DAILY,
-    val weekdays: Set<DayOfWeek> = emptySet()
+    val weekdays: Set<DayOfWeek> = emptySet(),
+    val alertType: ReminderAlertType = ReminderAlertType.NOTIFICATION,
+    val alarmSoundId: String = DefaultAlarmSound.DIGITAL_CLOCK.id,
+    val alarmSoundLabel: String? = null
 ) {
     init {
         require(hour in 0..23) { "Hour must be in 0..23, was $hour" }
@@ -25,12 +47,19 @@ data class ReminderConfig(
 
     fun formattedTime(): String = "%02d:%02d".format(hour, minute)
 
+    fun resolvedAlarmLabel(): String {
+        DefaultAlarmSound.fromId(alarmSoundId)?.let { return it.label }
+        return alarmSoundLabel?.takeIf { it.isNotBlank() } ?: "Custom Sound"
+    }
+
     fun toStorageString(): String {
         val enabledFlag = if (enabled) "1" else "0"
         val days = weekdays
             .sortedBy { it.value }
             .joinToString(",") { it.name }
-        return "$enabledFlag|${formattedTime()}|${recurrence.name}|$days"
+        val safeSoundId = alarmSoundId.replace("|", "")
+        val safeLabel = alarmSoundLabel.orEmpty().replace("|", "")
+        return "$enabledFlag|${formattedTime()}|${recurrence.name}|$days|${alertType.name}|$safeSoundId|$safeLabel"
     }
 
     companion object {
@@ -61,12 +90,26 @@ data class ReminderConfig(
                     .toSet()
             }
 
+            val alertType = parts.getOrNull(4)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { runCatching { ReminderAlertType.valueOf(it) }.getOrNull() }
+                ?: ReminderAlertType.NOTIFICATION
+
+            val alarmSoundId = parts.getOrNull(5)
+                ?.takeIf { it.isNotBlank() }
+                ?: DefaultAlarmSound.DIGITAL_CLOCK.id
+
+            val alarmSoundLabel = parts.getOrNull(6)?.takeIf { it.isNotBlank() }
+
             return ReminderConfig(
                 enabled = enabled,
                 hour = hour,
                 minute = minute,
                 recurrence = recurrence,
-                weekdays = weekdays
+                weekdays = weekdays,
+                alertType = alertType,
+                alarmSoundId = alarmSoundId,
+                alarmSoundLabel = alarmSoundLabel
             )
         }
     }

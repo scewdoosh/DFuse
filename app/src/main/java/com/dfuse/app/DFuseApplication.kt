@@ -2,6 +2,7 @@ package com.dfuse.app
 
 import android.app.Application
 import com.dfuse.app.data.local.AppDatabase
+import com.dfuse.app.data.reminder.AlarmPlaybackService
 import com.dfuse.app.data.reminder.AlarmReminderScheduler
 import com.dfuse.app.data.reminder.ReminderNotifier
 import com.dfuse.app.data.repository.TaskRepositoryImpl
@@ -37,6 +38,7 @@ class DFuseApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         ReminderNotifier.ensureChannel(this)
+        AlarmPlaybackService.ensureAlarmChannel(this)
         applicationScope.launch {
             taskRepository.rescheduleAllReminders()
         }

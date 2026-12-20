@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.dfuse.app.MainActivity
+import com.dfuse.app.domain.model.ReminderAlertType
 import com.dfuse.app.domain.model.Task
 import com.dfuse.app.domain.reminder.ReminderScheduleCalculator
 import com.dfuse.app.domain.reminder.ReminderScheduler
@@ -44,7 +46,18 @@ class AlarmReminderScheduler(
         manager.cancel(pendingIntent)
 
         val canUseExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
-        if (canUseExact) {
+        if (config.alertType == ReminderAlertType.ALARM && canUseExact) {
+            val showIntent = PendingIntent.getActivity(
+                context,
+                task.id.hashCode(),
+                Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            manager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                pendingIntent
+            )
+        } else if (canUseExact) {
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
         } else {
             manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)

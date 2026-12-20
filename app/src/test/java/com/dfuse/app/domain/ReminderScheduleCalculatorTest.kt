@@ -1,6 +1,8 @@
 package com.dfuse.app.domain
 
+import com.dfuse.app.domain.model.DefaultAlarmSound
 import com.dfuse.app.domain.model.RecurrenceType
+import com.dfuse.app.domain.model.ReminderAlertType
 import com.dfuse.app.domain.model.ReminderConfig
 import com.dfuse.app.domain.reminder.ReminderScheduleCalculator
 import org.junit.Assert.assertEquals
@@ -107,5 +109,34 @@ class ReminderScheduleCalculatorTest {
         assertEquals(todayExpected, ReminderScheduleCalculator.nextTriggerAtMillis(once, nowBefore, zone))
         assertEquals(tomorrowExpected, ReminderScheduleCalculator.nextTriggerAtMillis(once, nowAfter, zone))
         assertEquals(once, ReminderConfig.parse(once.toStorageString()))
+    }
+
+    @Test
+    fun alarmConfig_roundTripsDefaultAndCustomSoundsAndParsesLegacy() {
+        val alarmDefault = ReminderConfig(
+            enabled = true,
+            hour = 6,
+            minute = 45,
+            recurrence = RecurrenceType.DAILY,
+            alertType = ReminderAlertType.ALARM,
+            alarmSoundId = DefaultAlarmSound.EAS_ALERT.id
+        )
+        assertEquals(alarmDefault, ReminderConfig.parse(alarmDefault.toStorageString()))
+
+        val alarmCustom = ReminderConfig(
+            enabled = true,
+            hour = 7,
+            minute = 15,
+            recurrence = RecurrenceType.ONCE,
+            alertType = ReminderAlertType.ALARM,
+            alarmSoundId = "content://media/external/audio/media/42",
+            alarmSoundLabel = "My Ringtone.mp3"
+        )
+        assertEquals(alarmCustom, ReminderConfig.parse(alarmCustom.toStorageString()))
+        assertEquals("My Ringtone.mp3", alarmCustom.resolvedAlarmLabel())
+
+        val legacy = ReminderConfig.parse("1|09:30|WEEKLY|MONDAY,FRIDAY")
+        assertEquals(ReminderAlertType.NOTIFICATION, legacy?.alertType)
+        assertEquals(DefaultAlarmSound.DIGITAL_CLOCK.id, legacy?.alarmSoundId)
     }
 }

@@ -1,10 +1,16 @@
 package com.dfuse.app.presentation.tasks
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -43,6 +49,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Close
@@ -69,6 +76,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -101,11 +109,17 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.content.ContextCompat
 import com.dfuse.app.DFuseApplication
+import com.dfuse.app.data.reminder.AlarmSoundResolver
+import com.dfuse.app.domain.model.DefaultAlarmSound
 import com.dfuse.app.domain.model.RecurrenceType
+import com.dfuse.app.domain.model.ReminderAlertType
 import com.dfuse.app.domain.model.ReminderConfig
 import com.dfuse.app.domain.model.Task
 import com.dfuse.app.presentation.theme.DFuseTheme
@@ -736,7 +750,11 @@ private fun WorkflowNodeCard(
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    imageVector = if (activeReminder.alertType == ReminderAlertType.ALARM) {
+                                        Icons.Rounded.Alarm
+                                    } else {
+                                        Icons.Rounded.NotificationsActive
+                                    },
                                     contentDescription = "Reminder active",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(12.dp)
@@ -1103,23 +1121,96 @@ private fun ReminderConfigDialog(
     onClear: () -> Unit,
     onSave: (ReminderConfig) -> Unit
 ) {
+    val context = LocalContext.current
     val defaultConfig = initialConfig ?: ReminderConfig()
-    var enabled by remember(initialConfig) { mutableStateOf(defaultConfig.enabled) }
+    var enabled by remember(initialConfig) {
+        mutableStateOf(
+            if (initialConfig == null || (!initialConfig.enabled && initialConfig.recurrence == RecurrenceType.ONCE)) {
+                true
+            } else {
+                defaultConfig.enabled
+            }
+        )
+    }
     var hour24 by remember(initialConfig) { mutableStateOf(defaultConfig.hour) }
     var minute by remember(initialConfig) { mutableStateOf(defaultConfig.minute) }
     var is24Hour by remember { mutableStateOf(true) }
     var useCursorInput by remember { mutableStateOf(false) }
     var recurrence by remember(initialConfig) { mutableStateOf(defaultConfig.recurrence) }
+    var alertType by remember(initialConfig) { mutableStateOf(defaultConfig.alertType) }
+    var alarmSoundId by remember(initialConfig) { mutableStateOf(defaultConfig.alarmSoundId) }
+    var alarmSoundLabel by remember(initialConfig) { mutableStateOf(defaultConfig.alarmSoundLabel) }
     var selectedWeekdays by remember(initialConfig) {
         mutableStateOf(
             defaultConfig.weekdays.ifEmpty { setOf(LocalDate.now().dayOfWeek) }
         )
     }
 
+    var previewPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var isPreviewPlaying by remember { mutableStateOf(false) }
+
+    fun stopPreview() {
+        previewPlayer?.run {
+            runCatching { if (isPlaying) stop() }
+            runCatching { release() }
+        }
+        previewPlayer = null
+        isPreviewPlaying = false
+    }
+
+    fun playPreview(targetSoundId: String) {
+        stopPreview()
+        runCatching {
+            val player = AlarmSoundResolver.createAlarmMediaPlayer(
+                context = context,
+                soundId = targetSoundId,
+                looping = true
+            ).apply {
+                start()
+            }
+            previewPlayer = player
+            isPreviewPlaying = true
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                stopPreview()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            stopPreview()
+        }
+    }
+
+    val customAudioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val displayName = queryAudioDisplayName(context, uri) ?: "Custom Audio"
+            alarmSoundId = uri.toString()
+            alarmSoundLabel = displayName
+            playPreview(alarmSoundId)
+        }
+    }
+
     val canSave = !enabled || recurrence != RecurrenceType.WEEKLY || selectedWeekdays.isNotEmpty()
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            stopPreview()
+            onDismiss()
+        },
         shape = MaterialTheme.shapes.medium,
         containerColor = MaterialTheme.colorScheme.surface,
         title = {
@@ -1129,7 +1220,10 @@ private fun ReminderConfigDialog(
             )
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
                     text = taskText,
                     style = MaterialTheme.typography.labelMedium,
@@ -1152,6 +1246,47 @@ private fun ReminderConfigDialog(
                         checked = enabled,
                         onCheckedChange = { enabled = it }
                     )
+                }
+
+                // Alert type toggle: NOTIFICATION vs ALARM
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ReminderAlertType.entries.forEach { option ->
+                        val isSelected = alertType == option
+                        Surface(
+                            onClick = {
+                                alertType = option
+                                if (option == ReminderAlertType.NOTIFICATION) {
+                                    stopPreview()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = MaterialTheme.shapes.small,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            contentColor = if (isSelected) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = option.name,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Mode toggles: 24H/12H clock + Swipe Wheel / Cursor Type
@@ -1370,12 +1505,112 @@ private fun ReminderConfigDialog(
                         }
                     }
                 }
+                if (alertType == ReminderAlertType.ALARM) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "ALARM SOUND",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            DefaultAlarmSound.entries.forEach { sound ->
+                                val isSelected = alarmSoundId == sound.id
+                                Surface(
+                                    onClick = {
+                                        if (isSelected && isPreviewPlaying) {
+                                            stopPreview()
+                                        } else {
+                                            alarmSoundId = sound.id
+                                            alarmSoundLabel = null
+                                            playPreview(sound.id)
+                                        }
+                                    },
+                                    shape = MaterialTheme.shapes.small,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    contentColor = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                ) {
+                                    Text(
+                                        text = sound.label.uppercase(Locale.US),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+
+                            val isCustom = DefaultAlarmSound.fromId(alarmSoundId) == null
+                            Surface(
+                                onClick = { customAudioLauncher.launch(arrayOf("audio/*")) },
+                                shape = MaterialTheme.shapes.small,
+                                color = if (isCustom) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                                contentColor = if (isCustom) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                            ) {
+                                Text(
+                                    text = if (isCustom) {
+                                        "CUSTOM: ${(alarmSoundLabel ?: "AUDIO").take(14)}"
+                                    } else {
+                                        "CUSTOM FILE..."
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            onClick = {
+                                if (isPreviewPlaying) {
+                                    stopPreview()
+                                } else {
+                                    playPreview(alarmSoundId)
+                                }
+                            },
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        ) {
+                            Text(
+                                text = if (isPreviewPlaying) "STOP PREVIEW" else "TEST SOUND",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (initialConfig != null) {
-                    TextButton(onClick = onClear) {
+                    TextButton(
+                        onClick = {
+                            stopPreview()
+                            onClear()
+                        }
+                    ) {
                         Text(
                             text = "CLEAR",
                             style = MaterialTheme.typography.labelMedium,
@@ -1386,6 +1621,7 @@ private fun ReminderConfigDialog(
                 TextButton(
                     enabled = canSave,
                     onClick = {
+                        stopPreview()
                         onSave(
                             ReminderConfig(
                                 enabled = enabled,
@@ -1396,7 +1632,10 @@ private fun ReminderConfigDialog(
                                     selectedWeekdays
                                 } else {
                                     emptySet()
-                                }
+                                },
+                                alertType = alertType,
+                                alarmSoundId = alarmSoundId,
+                                alarmSoundLabel = alarmSoundLabel
                             )
                         )
                     }
@@ -1406,11 +1645,35 @@ private fun ReminderConfigDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = {
+                    stopPreview()
+                    onDismiss()
+                }
+            ) {
                 Text(text = "CANCEL", style = MaterialTheme.typography.labelMedium)
             }
         }
     )
+}
+
+private fun queryAudioDisplayName(context: android.content.Context, uri: Uri): String? {
+    return runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else {
+                null
+            }
+        }
+    }.getOrNull()
 }
 
 @Composable
@@ -1555,18 +1818,24 @@ private fun CursorNumberField(
 
 private fun formatReminderSummary(config: ReminderConfig): String {
     val state = if (config.enabled) "" else " (OFF)"
-    return when (config.recurrence) {
-        RecurrenceType.ONCE -> "${config.formattedTime()} ONCE$state"
-        RecurrenceType.DAILY -> "${config.formattedTime()} DAILY$state"
+    val mode = if (config.alertType == ReminderAlertType.ALARM) {
+        " • ALARM (${config.resolvedAlarmLabel()})"
+    } else {
+        ""
+    }
+    val schedule = when (config.recurrence) {
+        RecurrenceType.ONCE -> "${config.formattedTime()} ONCE"
+        RecurrenceType.DAILY -> "${config.formattedTime()} DAILY"
         RecurrenceType.WEEKLY -> {
             val days = config.weekdays
                 .sortedBy { it.value }
                 .joinToString(",") {
                     it.getDisplayName(TextStyle.SHORT, Locale.US).uppercase(Locale.US)
                 }
-            "${config.formattedTime()} $days$state"
+            "${config.formattedTime()} $days"
         }
     }
+    return "$schedule$mode$state"
 }
 
 @Preview(showBackground = true)
