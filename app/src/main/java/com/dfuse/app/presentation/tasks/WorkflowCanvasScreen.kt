@@ -18,6 +18,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.snapping.SnapLayoutInfoProvider
+import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1420,11 +1422,25 @@ private fun SwipeWheelPicker(
     val itemHeight = 36.dp
     val initialIndex = values.indexOf(selectedValue).coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
-    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val snapLayoutInfoProvider = remember(listState) {
+        SnapLayoutInfoProvider(listState, SnapPosition.Center)
+    }
+    val flingBehavior = rememberSnapFlingBehavior(snapLayoutInfoProvider = snapLayoutInfoProvider)
+    val latestOnValueSelected by rememberUpdatedState(onValueSelected)
 
     val centeredIndex by remember {
         derivedStateOf {
-            listState.firstVisibleItemIndex.coerceIn(0, values.lastIndex)
+            val layoutInfo = listState.layoutInfo
+            val visibleItems = layoutInfo.visibleItemsInfo
+            if (visibleItems.isEmpty()) {
+                initialIndex
+            } else {
+                val viewportCenter =
+                    (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+                visibleItems.minByOrNull { item ->
+                    abs((item.offset + item.size / 2) - viewportCenter)
+                }?.index?.coerceIn(0, values.lastIndex) ?: initialIndex
+            }
         }
     }
 
@@ -1432,14 +1448,14 @@ private fun SwipeWheelPicker(
         if (!listState.isScrollInProgress) {
             val picked = values[centeredIndex]
             if (picked != selectedValue) {
-                onValueSelected(picked)
+                latestOnValueSelected(picked)
             }
         }
     }
 
     LaunchedEffect(values, selectedValue) {
         val targetIndex = values.indexOf(selectedValue)
-        if (targetIndex >= 0 && !listState.isScrollInProgress && listState.firstVisibleItemIndex != targetIndex) {
+        if (targetIndex >= 0 && !listState.isScrollInProgress && centeredIndex != targetIndex) {
             listState.scrollToItem(targetIndex)
         }
     }
