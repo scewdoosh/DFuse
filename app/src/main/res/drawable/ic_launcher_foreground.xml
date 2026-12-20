@@ -3,7 +3,70 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Left input line -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,36h40c2.2,0 4,1.8 4,4v4c0,2.2 -1.8,4 -4,4H34c-2.2,0 -4,-1.8 -4,-4v-4C30,37.8 31.8,36 34,36zM42,54h32c2.2,0 4,1.8 4,4v4c0,2.2 -1.8,4 -4,4H42c-2.2,0 -4,-1.8 -4,-4v-4C38,55.8 39.8,54 42,54zM50,72h24c2.2,0 4,1.8 4,4v4c0,2.2 -1.8,4 -4,4H50c-2.2,0 -4,-1.8 -4,-4v-4C46,73.8 47.8,72 50,72z" />
+        android:pathData="M23,52 L33,52"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round" />
+
+    <!-- Main parent node -->
+    <path
+        android:pathData="M33,46 L56,46 L56,58 L33,58 Z"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="miter" />
+    <path
+        android:pathData="M35,49 L41,49 L41,55 L35,55 Z"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="miter" />
+    <path
+        android:fillColor="#E0E0E0"
+        android:pathData="M36.5,50.5 L39.5,50.5 L39.5,53.5 L36.5,53.5 Z" />
+
+    <!-- Connector to upper-right child -->
+    <path
+        android:pathData="M56,52 L59,52 L59,43 L63,43"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="miter" />
+
+    <!-- Upper-right child node -->
+    <path
+        android:pathData="M63,38 L84,38 L84,48 L63,48 Z"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="miter" />
+    <path
+        android:pathData="M64.5,40.5 L69.5,40.5 L69.5,45.5 L64.5,45.5 Z"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="miter" />
+    <path
+        android:fillColor="#E0E0E0"
+        android:pathData="M65.7,41.7 L68.3,41.7 L68.3,44.3 L65.7,44.3 Z" />
+
+    <!-- Connector to lower child -->
+    <path
+        android:pathData="M42,58 L42,68 L48,68"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="miter" />
+
+    <!-- Lower child node -->
+    <path
+        android:pathData="M48,63 L69,63 L69,73 L48,73 Z"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.4"
+        android:strokeLineJoin="miter" />
+    <path
+        android:pathData="M49.5,65.5 L54.5,65.5 L54.5,70.5 L49.5,70.5 Z"
+        android:strokeColor="#E0E0E0"
+        android:strokeWidth="1.2"
+        android:strokeLineJoin="miter" />
+    <path
+        android:fillColor="#E0E0E0"
+        android:pathData="M50.7,66.7 L53.3,66.7 L53.3,69.3 L50.7,69.3 Z" />
 </vector>

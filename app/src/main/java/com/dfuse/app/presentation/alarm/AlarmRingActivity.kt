@@ -45,10 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.dfuse.app.R
 import com.dfuse.app.data.reminder.AlarmPlaybackService
 import com.dfuse.app.presentation.theme.DFuseTheme
 import java.time.LocalTime
@@ -146,10 +148,10 @@ private fun AlarmRingScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Alarm,
-                    contentDescription = null,
+                    painter = painterResource(id = R.drawable.ic_dfuse_logo),
+                    contentDescription = "DFuse logo",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 )
 
                 Text(

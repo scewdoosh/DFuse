@@ -66,7 +66,7 @@ class AlarmPlaybackService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_dfuse_logo)
             .setContentTitle(taskText)
             .setContentText("DFuse Alarm • Tap to open or dismiss")
             .setPriority(NotificationCompat.PRIORITY_MAX)

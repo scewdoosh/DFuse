@@ -101,6 +101,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -116,6 +117,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.core.content.ContextCompat
 import com.dfuse.app.DFuseApplication
+import com.dfuse.app.R
 import com.dfuse.app.data.reminder.AlarmSoundResolver
 import com.dfuse.app.domain.model.DefaultAlarmSound
 import com.dfuse.app.domain.model.RecurrenceType
@@ -234,6 +236,12 @@ private fun WorkflowCanvasContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_dfuse_logo),
+                                contentDescription = "DFuse logo",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(24.dp)
+                            )
                             Text(
                                 text = "DFUSE",
                                 style = MaterialTheme.typography.titleLarge,
@@ -468,6 +476,13 @@ private fun WorkflowCanvasContent(
                         modifier = Modifier.padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_dfuse_logo),
+                            contentDescription = "DFuse logo",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "// EMPTY WORKFLOW",
                             style = MaterialTheme.typography.titleMedium,
